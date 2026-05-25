@@ -11,18 +11,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Upload API release bundle
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          password: ${{ secrets.SERVER_PASSWORD }}
-          source: "app,alembic,alembic.ini,requirements.txt"
-          target: /tmp/gettransfer-api-release
-
       - name: Deploy API on server
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -31,6 +19,10 @@ jobs:
           password: ${{ secrets.SERVER_PASSWORD }}
           script: |
             set -e
+            rm -rf /tmp/gettransfer-api-release /tmp/gettransfer-api-release.tar.gz
+            curl -L https://github.com/${{ github.repository }}/archive/${{ github.sha }}.tar.gz -o /tmp/gettransfer-api-release.tar.gz
+            mkdir -p /tmp/gettransfer-api-release
+            tar -xzf /tmp/gettransfer-api-release.tar.gz -C /tmp/gettransfer-api-release --strip-components=1
             rsync -a --delete /tmp/gettransfer-api-release/app/ /var/www/backend/app/
             rsync -a --delete /tmp/gettransfer-api-release/alembic/ /var/www/backend/alembic/
             install -m 644 /tmp/gettransfer-api-release/alembic.ini /var/www/backend/alembic.ini
@@ -40,4 +32,4 @@ jobs:
             /var/www/backend/venv/bin/alembic upgrade head
             systemctl restart gettransfer-api.service
             systemctl is-active --quiet gettransfer-api.service
-            rm -rf /tmp/gettransfer-api-release
+            rm -rf /tmp/gettransfer-api-release /tmp/gettransfer-api-release.tar.gz
