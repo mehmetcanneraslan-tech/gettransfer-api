@@ -43,5 +43,6 @@ jobs:
           /var/www/backend/venv/bin/pip install -r requirements.txt
           /var/www/backend/venv/bin/alembic upgrade head
           systemctl restart gettransfer-api.service
+          sleep 3
           systemctl is-active --quiet gettransfer-api.service
           EOF
