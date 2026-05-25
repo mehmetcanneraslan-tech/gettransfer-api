@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Prepare SSH
         run: |
           install -m 700 -d ~/.ssh
@@ -19,27 +22,26 @@ jobs:
           printf '%s\n' '31.57.187.163 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINZMT7YHsS5qRX/ciXTbLxKZVCgpJS7m/L9Nwgr3RNZS' > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Deploy API on server
+      - name: Sync API files to server
         env:
           DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
           DEPLOY_USER: ${{ secrets.SERVER_USER }}
-          REPO_NAME: ${{ github.repository }}
-          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          RSYNC_SSH="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          rsync -az --delete -e "$RSYNC_SSH" app/ "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/app/"
+          rsync -az --delete -e "$RSYNC_SSH" alembic/ "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/alembic/"
+          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes alembic.ini requirements.txt "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/"
+
+      - name: Restart API service
+        env:
+          DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
+          DEPLOY_USER: ${{ secrets.SERVER_USER }}
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
           set -e
-          rm -rf /tmp/gettransfer-api-release /tmp/gettransfer-api-release.tar.gz
-          curl -L "https://github.com/${REPO_NAME}/archive/${COMMIT_SHA}.tar.gz" -o /tmp/gettransfer-api-release.tar.gz
-          mkdir -p /tmp/gettransfer-api-release
-          tar -xzf /tmp/gettransfer-api-release.tar.gz -C /tmp/gettransfer-api-release --strip-components=1
-          rsync -a --delete /tmp/gettransfer-api-release/app/ /var/www/backend/app/
-          rsync -a --delete /tmp/gettransfer-api-release/alembic/ /var/www/backend/alembic/
-          install -m 644 /tmp/gettransfer-api-release/alembic.ini /var/www/backend/alembic.ini
-          install -m 644 /tmp/gettransfer-api-release/requirements.txt /var/www/backend/requirements.txt
           cd /var/www/backend
           /var/www/backend/venv/bin/pip install -r requirements.txt
           /var/www/backend/venv/bin/alembic upgrade head
           systemctl restart gettransfer-api.service
           systemctl is-active --quiet gettransfer-api.service
-          rm -rf /tmp/gettransfer-api-release /tmp/gettransfer-api-release.tar.gz
           EOF
