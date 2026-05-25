@@ -16,9 +16,8 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s' "${{ secrets.SERVER_SSH_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          cat <<'EOF' > ~/.ssh/known_hosts
-          31.57.187.163 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINZMT7YHsS5qRX/ciXTbLxKZVCgpJS7m/L9Nwgr3RNZS
-          EOF
+          printf '%s\n' '31.57.187.163 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINZMT7YHsS5qRX/ciXTbLxKZVCgpJS7m/L9Nwgr3RNZS' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
 
       - name: Deploy API on server
         env:
@@ -27,7 +26,7 @@ jobs:
           REPO_NAME: ${{ github.repository }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
           set -e
           rm -rf /tmp/gettransfer-api-release /tmp/gettransfer-api-release.tar.gz
           curl -L "https://github.com/${REPO_NAME}/archive/${COMMIT_SHA}.tar.gz" -o /tmp/gettransfer-api-release.tar.gz
