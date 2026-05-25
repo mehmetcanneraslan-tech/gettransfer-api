@@ -14,7 +14,7 @@ jobs:
       - name: Prepare SSH
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s' "${{ secrets.SERVER_SSH_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s' "${{ secrets.SERVER_SSH_KEY_B64 }}" | tr -d '\r' | base64 -d > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' '31.57.187.163 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINZMT7YHsS5qRX/ciXTbLxKZVCgpJS7m/L9Nwgr3RNZS' > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
