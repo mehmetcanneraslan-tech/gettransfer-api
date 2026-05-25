@@ -1,3 +1,4 @@
+# deploy-check: api-deploy-test-20260525-001
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
