@@ -22,4 +22,12 @@ class VehicleType(Base):
         server_default="0",
         default=Decimal("0"),
     )
+    hourly_minimum_price: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(12, 2),
+        nullable=True,
+    )
+    hourly_extra_hour_price: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(12, 2),
+        nullable=True,
+    )
     image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

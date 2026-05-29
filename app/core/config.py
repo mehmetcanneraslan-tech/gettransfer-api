@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     admin_bootstrap_username: str | None = Field(None, alias="ADMIN_BOOTSTRAP_USERNAME")
     admin_bootstrap_email: str | None = Field(None, alias="ADMIN_BOOTSTRAP_EMAIL")
     admin_bootstrap_password: str | None = Field(None, alias="ADMIN_BOOTSTRAP_PASSWORD")
+    ops_status_path: str = Field("/var/lib/gettransfer/ops/status.json", alias="OPS_STATUS_PATH")
     whatsapp_enabled: bool = Field(False, alias="WHATSAPP_ENABLED")
     whatsapp_graph_api_version: str = Field("v23.0", alias="WHATSAPP_GRAPH_API_VERSION")
     whatsapp_access_token: str | None = Field(None, alias="WHATSAPP_ACCESS_TOKEN")

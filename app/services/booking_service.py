@@ -109,6 +109,8 @@ async def create_booking(
         currency=booking_data.currency,
         roundtrip=booking_data.roundtrip,
         vehicle_type_id=booking_data.vehicle_type_id,
+        service_type=booking_data.service_type,
+        duration_hours=booking_data.duration_hours,
     )
 
     base_price_one_way = _quantize(base_price_one_way)
@@ -156,7 +158,9 @@ async def create_booking(
         to_text=booking_data.to_text,
         route_url=route_url,
         pickup_datetime=pickup_dt,
-        roundtrip=booking_data.roundtrip,
+        service_type=booking_data.service_type,
+        duration_hours=booking_data.duration_hours,
+        roundtrip=booking_data.roundtrip if booking_data.service_type.value == "TRANSFER" else False,
         pax=booking_data.pax,
         vehicle_type_id=booking_data.vehicle_type_id,
         vehicle_name_snapshot=vehicle_name_snapshot,

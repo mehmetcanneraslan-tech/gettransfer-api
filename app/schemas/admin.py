@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.admin_user import AdminRole
-from app.models.booking import BookingStatus, PaymentMethod, PaymentStatus
+from app.models.booking import BookingServiceType, BookingStatus, PaymentMethod, PaymentStatus
 
 
 class AdminUserRead(BaseModel):
@@ -57,6 +57,8 @@ class AdminBookingListItem(BaseModel):
     email: str
     phone: str
     pickup_datetime: datetime
+    service_type: BookingServiceType
+    duration_hours: int | None
     vehicle_name_snapshot: str
     total_price: Decimal
     currency: str
@@ -76,6 +78,8 @@ class AdminBookingDetail(BaseModel):
     to_text: str
     route_url: str | None
     pickup_datetime: datetime
+    service_type: BookingServiceType
+    duration_hours: int | None
     roundtrip: bool
     pax: int
     vehicle_type_id: int
@@ -148,6 +152,91 @@ class AdminDashboardResponse(BaseModel):
     recent_bookings: list[AdminBookingListItem]
 
 
+class AdminOpsCheck(BaseModel):
+    key: str
+    label: str
+    status: str
+    message: str | None = None
+
+
+class AdminOpsServiceStatus(BaseModel):
+    name: str
+    label: str
+    active: bool
+    status: str
+
+
+class AdminOpsDiskStatus(BaseModel):
+    mount: str
+    used_pct: int | None = None
+    total_bytes: int | None = None
+    used_bytes: int | None = None
+    available_bytes: int | None = None
+    status: str
+
+
+class AdminOpsBackupStatus(BaseModel):
+    latest_at: str | None = None
+    latest_name: str | None = None
+    age_hours: int | None = None
+    restore_smoke_passed: bool
+    status: str
+
+
+class AdminOpsSslStatus(BaseModel):
+    domain: str
+    issuer: str | None = None
+    subject: str | None = None
+    not_after: str | None = None
+    days_remaining: int | None = None
+    status: str
+
+
+class AdminOpsDatabaseStatus(BaseModel):
+    name: str
+    cluster: str | None = None
+    port: int | None = None
+    cluster_status: str | None = None
+    size: str | None = None
+    connections: int | None = None
+    alembic_revision: str | None = None
+    status: str
+
+
+class AdminOpsFail2banStatus(BaseModel):
+    jail: str
+    currently_failed: int
+    total_failed: int
+    currently_banned: int
+    total_banned: int
+    banned_ips: list[str] = Field(default_factory=list)
+    status: str
+
+
+class AdminOpsNginxStatus(BaseModel):
+    config_ok: bool
+    docs_status: int | None = None
+    openapi_status: int | None = None
+    api_health_status: int | None = None
+    status: str
+
+
+class AdminOpsStatusResponse(BaseModel):
+    schema_version: int = 1
+    generated_at: str | None = None
+    host: str | None = None
+    status: str
+    checks: list[AdminOpsCheck] = Field(default_factory=list)
+    services: list[AdminOpsServiceStatus] = Field(default_factory=list)
+    disk: AdminOpsDiskStatus
+    backup: AdminOpsBackupStatus
+    ssl: AdminOpsSslStatus
+    database: AdminOpsDatabaseStatus
+    fail2ban: AdminOpsFail2banStatus
+    nginx: AdminOpsNginxStatus
+    log_paths: list[str] = Field(default_factory=list)
+
+
 class AdminDistancePriceTierRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -161,6 +250,31 @@ class AdminDistancePriceTierRead(BaseModel):
 
 class AdminDistancePriceTierListResponse(BaseModel):
     items: list[AdminDistancePriceTierRead]
+
+
+class AdminVehiclePricingRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    default_seats: int | None
+    default_bags: int | None
+    is_active: bool
+    sort_order: int
+    price_delta: Decimal
+    hourly_minimum_price: Decimal | None
+    hourly_extra_hour_price: Decimal | None
+
+
+class AdminVehiclePricingListResponse(BaseModel):
+    items: list[AdminVehiclePricingRead]
+
+
+class AdminVehiclePricingUpdate(BaseModel):
+    price_delta: Decimal | None = None
+    hourly_minimum_price: Decimal | None = None
+    hourly_extra_hour_price: Decimal | None = None
+    is_active: bool | None = None
 
 
 class AdminDistancePriceTierCreate(BaseModel):

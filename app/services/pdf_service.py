@@ -360,15 +360,22 @@ def generate_voucher_pdf(booking: Booking, extras: Iterable[BookingExtra], outpu
 
     # Transfer
     story.append(Spacer(1, 8))
-    story.append(_section_title("Transfer", styles))
+    service_type = str(getattr(booking, "service_type", "TRANSFER") or "TRANSFER")
+    is_hourly = service_type.endswith("HOURLY")
+    transfer_rows = [
+        ("Servis Tipi", "Saatlik Kiralama" if is_hourly else "Transfer"),
+        ("Tarih & Saat", _format_dt(booking.pickup_datetime)),
+        ("Nereden", str(booking.from_text or "")),
+        ("Nereye", str(booking.to_text or "")),
+        ("Güzergah", str(getattr(booking, "route_url", "") or "")),
+    ]
+    if is_hourly:
+        transfer_rows.insert(2, ("Süre", f"{getattr(booking, 'duration_hours', '') or ''} saat"))
+
+    story.append(_section_title("Saatlik Kiralama" if is_hourly else "Transfer", styles))
     story.append(
         _kv_table(
-            [
-                ("Tarih & Saat", _format_dt(booking.pickup_datetime)),
-                ("Nereden", str(booking.from_text or "")),
-                ("Nereye", str(booking.to_text or "")),
-                ("Güzergah", str(getattr(booking, "route_url", "") or "")),
-            ],
+            transfer_rows,
             styles,
         )
     )

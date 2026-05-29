@@ -28,6 +28,11 @@ class PaymentStatus(str, enum.Enum):
     PARTIAL = "PARTIAL"
 
 
+class BookingServiceType(str, enum.Enum):
+    TRANSFER = "TRANSFER"
+    HOURLY = "HOURLY"
+
+
 class Booking(Base):
     __tablename__ = "bookings"
     __table_args__ = (
@@ -47,6 +52,13 @@ class Booking(Base):
     to_text: Mapped[str] = mapped_column(Text, nullable=False)
     route_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     pickup_datetime: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    service_type: Mapped[BookingServiceType] = mapped_column(
+        Enum(BookingServiceType, name="booking_service_type", native_enum=False),
+        nullable=False,
+        default=BookingServiceType.TRANSFER,
+        server_default=BookingServiceType.TRANSFER.value,
+    )
+    duration_hours: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     roundtrip: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     pax: Mapped[int] = mapped_column(Integer, nullable=False)
     vehicle_type_id: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.db.session import get_session
 from app.models.admin_user import AdminUser
 from app.models.booking import BookingStatus, PaymentStatus
@@ -22,7 +23,11 @@ from app.schemas.admin import (
     AdminDistancePriceTierListResponse,
     AdminDistancePriceTierRead,
     AdminDistancePriceTierUpdate,
+    AdminOpsStatusResponse,
     AdminRevenueWindow,
+    AdminVehiclePricingListResponse,
+    AdminVehiclePricingRead,
+    AdminVehiclePricingUpdate,
     AdminLoginRequest,
     AdminLoginResponse,
     AdminUserRead,
@@ -46,8 +51,11 @@ from app.services.admin_booking_service import (
 from app.services.admin_pricing_service import (
     create_distance_price_tier,
     list_distance_price_tiers,
+    list_vehicle_pricing,
     update_distance_price_tier,
+    update_vehicle_pricing,
 )
+from app.services.admin_ops import read_admin_ops_status
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -117,6 +125,14 @@ async def admin_dashboard(
             AdminBookingListItem.model_validate(item, from_attributes=True) for item in recent_bookings
         ],
     )
+
+
+@router.get("/ops/status", response_model=AdminOpsStatusResponse)
+async def admin_ops_status(
+    _current_admin: Annotated[AdminUser, Depends(get_current_admin)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AdminOpsStatusResponse:
+    return read_admin_ops_status(settings.ops_status_path)
 
 
 @router.get("/bookings", response_model=AdminBookingListResponse)
@@ -193,6 +209,36 @@ async def admin_list_distance_price_tiers(
     return AdminDistancePriceTierListResponse(
         items=[AdminDistancePriceTierRead.model_validate(item, from_attributes=True) for item in items]
     )
+
+
+@router.get("/pricing/vehicle-types", response_model=AdminVehiclePricingListResponse)
+async def admin_list_vehicle_pricing(
+    _current_admin: Annotated[AdminUser, Depends(get_current_admin)],
+    session: Annotated[AsyncSession | Session, Depends(get_session)],
+) -> AdminVehiclePricingListResponse:
+    items = await list_vehicle_pricing(session)
+    return AdminVehiclePricingListResponse(
+        items=[AdminVehiclePricingRead.model_validate(item, from_attributes=True) for item in items]
+    )
+
+
+@router.patch("/pricing/vehicle-types/{vehicle_type_id}", response_model=AdminVehiclePricingRead)
+async def admin_update_vehicle_pricing(
+    vehicle_type_id: int,
+    payload: AdminVehiclePricingUpdate,
+    _current_admin: Annotated[AdminUser, Depends(get_current_admin)],
+    session: Annotated[AsyncSession | Session, Depends(get_session)],
+) -> AdminVehiclePricingRead:
+    vehicle = await update_vehicle_pricing(
+        session,
+        vehicle_type_id,
+        price_delta=payload.price_delta,
+        hourly_minimum_price=payload.hourly_minimum_price,
+        hourly_extra_hour_price=payload.hourly_extra_hour_price,
+        is_active=payload.is_active,
+        fields_set=payload.model_fields_set,
+    )
+    return AdminVehiclePricingRead.model_validate(vehicle, from_attributes=True)
 
 
 @router.post("/pricing/distance-tiers", response_model=AdminDistancePriceTierRead, status_code=status.HTTP_201_CREATED)

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.models.distance_price_tier import DistancePriceTier
+from app.models.vehicle_type import VehicleType
 
 TWOPLACES = Decimal("0.01")
 
@@ -37,7 +38,7 @@ async def _run_scalar_one_or_none(session: AsyncSession | Session, stmt):
     return await anyio.to_thread.run_sync(_run)
 
 
-async def _commit(session: AsyncSession | Session, refresh: DistancePriceTier | None = None) -> None:
+async def _commit(session: AsyncSession | Session, refresh=None) -> None:
     if isinstance(session, AsyncSession):
         await session.commit()
         if refresh is not None:
@@ -70,6 +71,28 @@ def _clean_decimal(value: Decimal, field_name: str) -> Decimal:
             detail=f"{field_name} must be non-negative",
         )
     return normalized
+
+
+def _clean_optional_decimal(value: Decimal | None, field_name: str) -> Decimal | None:
+    if value is None:
+        return None
+    return _clean_decimal(value, field_name)
+
+
+def _validate_hourly_prices(
+    minimum_price: Decimal | None,
+    extra_hour_price: Decimal | None,
+) -> tuple[Decimal | None, Decimal | None]:
+    minimum_value = _clean_optional_decimal(minimum_price, "hourly_minimum_price")
+    extra_hour_value = _clean_optional_decimal(extra_hour_price, "hourly_extra_hour_price")
+
+    if (minimum_value is None) != (extra_hour_value is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="hourly_minimum_price and hourly_extra_hour_price must be set together",
+        )
+
+    return minimum_value, extra_hour_value
 
 
 def _validate_range(min_km: Decimal, max_km: Decimal, price: Decimal) -> tuple[Decimal, Decimal, Decimal]:
@@ -135,12 +158,75 @@ async def list_distance_price_tiers(session: AsyncSession | Session) -> list[Dis
     return await _run_scalars(session, stmt)
 
 
+async def list_vehicle_pricing(session: AsyncSession | Session) -> list[VehicleType]:
+    stmt = select(VehicleType).order_by(
+        VehicleType.sort_order.asc(),
+        VehicleType.name.asc(),
+        VehicleType.id.asc(),
+    )
+    return await _run_scalars(session, stmt)
+
+
+async def get_vehicle_type(
+    session: AsyncSession | Session,
+    vehicle_type_id: int,
+) -> VehicleType | None:
+    stmt = select(VehicleType).where(VehicleType.id == vehicle_type_id)
+    return await _run_scalar_one_or_none(session, stmt)
+
+
 async def get_distance_price_tier(
     session: AsyncSession | Session,
     tier_id: int,
 ) -> DistancePriceTier | None:
     stmt = select(DistancePriceTier).where(DistancePriceTier.id == tier_id)
     return await _run_scalar_one_or_none(session, stmt)
+
+
+async def update_vehicle_pricing(
+    session: AsyncSession | Session,
+    vehicle_type_id: int,
+    *,
+    price_delta: Decimal | None = None,
+    hourly_minimum_price: Decimal | None = None,
+    hourly_extra_hour_price: Decimal | None = None,
+    is_active: bool | None = None,
+    fields_set: set[str] | None = None,
+) -> VehicleType:
+    vehicle = await get_vehicle_type(session, vehicle_type_id)
+    if not vehicle:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle type not found")
+
+    fields = fields_set or set()
+
+    if "price_delta" in fields:
+        vehicle.price_delta = _clean_decimal(Decimal(str(price_delta or 0)), "price_delta")
+
+    next_hourly_minimum = (
+        hourly_minimum_price
+        if "hourly_minimum_price" in fields
+        else vehicle.hourly_minimum_price
+    )
+    next_hourly_extra = (
+        hourly_extra_hour_price
+        if "hourly_extra_hour_price" in fields
+        else vehicle.hourly_extra_hour_price
+    )
+    hourly_minimum_value, hourly_extra_value = _validate_hourly_prices(
+        Decimal(str(next_hourly_minimum)) if next_hourly_minimum is not None else None,
+        Decimal(str(next_hourly_extra)) if next_hourly_extra is not None else None,
+    )
+
+    if "hourly_minimum_price" in fields or "hourly_extra_hour_price" in fields:
+        vehicle.hourly_minimum_price = hourly_minimum_value
+        vehicle.hourly_extra_hour_price = hourly_extra_value
+
+    if is_active is not None:
+        vehicle.is_active = is_active
+
+    session.add(vehicle)
+    await _commit(session, refresh=vehicle)
+    return vehicle
 
 
 async def create_distance_price_tier(

@@ -16,6 +16,8 @@ class TransferResult(BaseModel):
     price_one_way: Decimal
     price_total: Decimal
     route_url: Optional[str] = None
+    service_type: Literal["TRANSFER", "HOURLY"] = "TRANSFER"
+    duration_hours: Optional[int] = None
 
 
 class TransferSearchResponse(BaseModel):
@@ -23,6 +25,8 @@ class TransferSearchResponse(BaseModel):
     to_placeid: str
     pax: int
     roundtrip: bool
+    service_type: Literal["TRANSFER", "HOURLY"] = "TRANSFER"
+    duration_hours: Optional[int] = None
     matched_direction: Literal["forward", "reverse"]
     results: list[TransferResult]
     distance_meters: Optional[int] = None

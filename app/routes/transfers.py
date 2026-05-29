@@ -19,6 +19,8 @@ async def search_transfers_endpoint(
     session: Annotated[AsyncSession | Session, Depends(get_session)],
     currency: Annotated[Optional[str], Query(description="Currency code filter")] = None,
     roundtrip: Annotated[bool, Query(description="Roundtrip flag")] = False,
+    service_type: Annotated[str, Query(description="TRANSFER or HOURLY")] = "TRANSFER",
+    duration_hours: Annotated[Optional[int], Query(description="Hourly rental duration", ge=3)] = None,
 ) -> TransferSearchResponse:
     return await search_transfers(
         session,
@@ -27,4 +29,6 @@ async def search_transfers_endpoint(
         pax=pax,
         currency=currency,
         roundtrip=roundtrip,
+        service_type=service_type,
+        duration_hours=duration_hours,
     )

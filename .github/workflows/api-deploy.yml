@@ -25,30 +25,19 @@ jobs:
       - name: Sync API files to server
         env:
           DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
-          DEPLOY_USER: ${{ secrets.SERVER_USER }}
+          DEPLOY_USER: deploy
         run: |
           RSYNC_SSH="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
-          rsync -az --delete -e "$RSYNC_SSH" app/ "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/app/"
-          rsync -az --delete -e "$RSYNC_SSH" alembic/ "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/alembic/"
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes alembic.ini requirements.txt "${DEPLOY_USER}@${DEPLOY_HOST}:/var/www/backend/"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "rm -rf /tmp/gettransfer-api-release && mkdir -p /tmp/gettransfer-api-release"
+          rsync -az --delete -e "$RSYNC_SSH" --exclude '__pycache__/' --exclude '*.pyc' app/ "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/gettransfer-api-release/app/"
+          rsync -az --delete -e "$RSYNC_SSH" --exclude '__pycache__/' --exclude '*.pyc' alembic/ "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/gettransfer-api-release/alembic/"
+          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes alembic.ini requirements.txt "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/gettransfer-api-release/"
 
       - name: Restart API service
         env:
           DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
-          DEPLOY_USER: ${{ secrets.SERVER_USER }}
+          DEPLOY_USER: deploy
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
-          set -e
-          cd /var/www/backend
-          /var/www/backend/venv/bin/pip install -r requirements.txt
-          /var/www/backend/venv/bin/alembic upgrade head
-          systemctl restart gettransfer-api.service
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-            if systemctl is-active --quiet gettransfer-api.service; then
-              exit 0
-            fi
-            sleep 2
-          done
-          systemctl status --no-pager gettransfer-api.service
-          exit 1
-          EOF
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "sudo -n /usr/local/sbin/gettransfer-api-github-deploy /tmp/gettransfer-api-release"

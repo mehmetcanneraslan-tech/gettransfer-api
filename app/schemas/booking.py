@@ -5,9 +5,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models.booking import BookingStatus, PaymentMethod, PaymentStatus
+from app.models.booking import BookingServiceType, BookingStatus, PaymentMethod, PaymentStatus
 
 
 class ExtraCreate(BaseModel):
@@ -34,6 +34,8 @@ class BookingCreate(BaseModel):
     to_text: str
     route_url: Optional[str] = None
     pickup_datetime: datetime
+    service_type: BookingServiceType = BookingServiceType.TRANSFER
+    duration_hours: Optional[int] = Field(default=None, ge=3)
     roundtrip: bool = False
     pax: int = Field(..., ge=1)
     vehicle_type_id: int
@@ -51,6 +53,12 @@ class BookingCreate(BaseModel):
     flight_code: Optional[str] = None
     note: Optional[str] = None
 
+    @model_validator(mode="after")
+    def validate_service_duration(self) -> "BookingCreate":
+        if self.service_type == BookingServiceType.HOURLY and self.duration_hours is None:
+            raise ValueError("duration_hours is required for hourly bookings")
+        return self
+
 
 class BookingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -65,6 +73,8 @@ class BookingRead(BaseModel):
     to_text: str
     route_url: Optional[str]
     pickup_datetime: datetime
+    service_type: BookingServiceType
+    duration_hours: Optional[int]
     roundtrip: bool
     pax: int
     vehicle_type_id: int

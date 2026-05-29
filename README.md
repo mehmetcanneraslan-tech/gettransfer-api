@@ -25,7 +25,9 @@ alembic upgrade head
 ```
 
 ## Vehicle types
-Search results are built from active records in the `vehicle_types` table.
+Search results are built from active records in the `vehicle_types` table. Default vehicle types
+are seeded by migration `0011_seed_default_vehicle_types` and synced for existing databases by
+`0013_sync_default_vehicle_types`.
 
 ## Run API
 ```bash
@@ -55,6 +57,21 @@ uvicorn app.main:app --reload
 2. Build confirmation URL from the response and send to the user.
 3. When the user visits the link, call `POST /api/bookings/{booking_id}/confirm?token=...`.
 4. Voucher PDF is available at `/api/bookings/{booking_id}/voucher.pdf`.
+
+## Hourly rentals
+Hourly rental search uses the existing transfer search endpoint with two extra query parameters:
+
+```text
+GET /api/transfers/search?service_type=HOURLY&duration_hours=3
+```
+
+- `duration_hours` is required for hourly rentals and must be at least `3`.
+- Hourly prices come from `vehicle_types.hourly_minimum_price` plus `hourly_extra_hour_price`
+  for every hour above the 3-hour minimum.
+- `vehicle_types.price_delta` is also added to hourly rentals, so vehicle-specific price
+  differences work for transfer and hourly search.
+- Vehicles with empty hourly pricing fields are not returned for hourly rental search.
+- Booking creation stores `service_type=HOURLY` and `duration_hours` on the booking.
 
 ## WhatsApp confirmation messages
 - Automatic WhatsApp sending runs when a booking moves to `CONFIRMED`.
